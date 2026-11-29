@@ -1,0 +1,16 @@
+# 本地游戏存档与进度
+error-maze/error_maze_save.txt
+error_maze_save.txt
+*.save
+
+# 系统与编辑器产生的临时文件
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# 日志与缓存
+*.log
+__pycache__/
+node_modules/
