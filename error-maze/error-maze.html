@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>错误迷宫 · 翻转拼接解谜</title>
+<style>
+  :root{
+    --bg:#f4f6fb;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#dbe3ef;
+    --card:#ffffff;
+    --blue:#2f6df6;
+    --blue-d:#1d4ed8;
+    --gold:#f59e0b;
+    --green:#10b981;
+    --red:#ef4444;
+    --cell:72px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(900px 500px at 10% -10%,#e0e9ff 0%,transparent 60%),
+      radial-gradient(800px 500px at 100% 0%,#ffe9d6 0%,transparent 55%),
+      var(--bg);
+    min-height:100vh;
+  }
+  .wrap{max-width:1160px;margin:0 auto;padding:26px 20px 60px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo{
+    width:52px;height:52px;border-radius:16px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#3b82f6,#1e40af);color:#fff;font-size:26px;
+    box-shadow:0 10px 24px rgba(37,99,235,.28);
+  }
+  h1{font-size:26px;margin:0;letter-spacing:1px}
+  .sub{font-size:13px;color:var(--muted);margin-top:4px}
+  .top-actions{display:flex;gap:10px}
+  button{font-family:inherit;cursor:pointer}
+  .btn{
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+    padding:9px 15px;border-radius:11px;font-size:14px;transition:.16s;
+  }
+  .btn:hover{border-color:#a9bdf0;background:#f7faff;transform:translateY(-1px)}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.primary:hover{background:#1f5fe0;border-color:#1f5fe0}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
+  .stage,.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 34px rgba(30,41,59,.06)}
+  .stage{padding:22px;display:flex;flex-direction:column;align-items:center;min-height:560px}
+  .stage-head{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+  .lv-name{font-weight:700;font-size:17px}
+  .lv-tag{font-size:12px;color:var(--muted);margin-left:8px;font-weight:400}
+  .stage-stats{display:flex;gap:16px;font-size:13px;color:var(--muted)}
+  .stage-stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+  .board-shell{padding:14px;border-radius:18px;background:linear-gradient(145deg,#eef2fb,#e3eaf8);border:1px solid #d7e0f2;position:relative}
+  .board{position:relative;display:grid;gap:5px;touch-action:none;user-select:none}
+  .tile{
+    width:var(--cell);height:var(--cell);border-radius:12px;position:relative;
+    background:#fff;border:1px solid #dfe6f3;box-shadow:0 2px 6px rgba(30,41,59,.07);
+    cursor:grab;transition:background .2s,border-color .2s,box-shadow .2s;
+  }
+  .tile:hover{border-color:#8fb3ff;box-shadow:0 4px 12px rgba(47,109,246,.16)}
+  .tile.dragging{opacity:.35}
+  .tile.empty{background:transparent;border-color:transparent;box-shadow:none;cursor:default}
+  .tile.fixed{cursor:pointer}
+  .tile.ice{background:linear-gradient(145deg,#e8faff,#c8ecff);border-color:#7dd3fc}
+  .tile.spring{background:linear-gradient(145deg,#fff6de,#ffe2a8);border-color:#fbbf24}
+  .tile.start{background:linear-gradient(145deg,#e6fff4,#c6f6df);border-color:#34d399}
+  .tile.exit{background:linear-gradient(145deg,#ffecec,#ffd3d3);border-color:#f87171}
+  .tile.hintpulse{animation:pulse 1s ease-in-out 3}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(47,109,246,.45)}50%{box-shadow:0 0 0 9px rgba(47,109,246,0)}}
+  .tile-inner{position:absolute;inset:0;transition:transform .24s cubic-bezier(.34,1.4,.5,1)}
+  .tile svg{width:100%;height:100%;display:block;pointer-events:none}
+  .road{stroke:var(--blue);stroke-width:17;stroke-linecap:round;fill:none}
+  .hub{fill:var(--blue-d)}
+  .ice .road{stroke:#0ea5e9}.ice .hub{fill:#0284c7}
+  .spring .road{stroke:#d97706}.spring .hub{fill:#b45309}
+  .start .road{stroke:#059669}.start .hub{fill:#047857}
+  .exit .road{stroke:#dc2626}.exit .hub{fill:#b91c1c}
+  .badge{
+    position:absolute;top:4px;left:6px;font-size:10px;font-weight:800;color:#065f46;
+    background:rgba(255,255,255,.8);padding:1px 5px;border-radius:6px;pointer-events:none;
+  }
+  .exit .badge{color:#991b1b}
+  .spring-mark{position:absolute;right:5px;bottom:4px;font-size:13px;pointer-events:none}
+  .ice-mark{position:absolute;right:5px;bottom:3px;font-size:12px;color:#0284c7;pointer-events:none}
+  .egg-mark{opacity:.18;transition:opacity .25s,filter .25s;pointer-events:none}
+  .egg-ready .egg-mark{opacity:1;filter:drop-shadow(0 0 5px #fbbf24)}
+  .egg-got .egg-mark{opacity:0}
+  .player{
+    position:absolute;width:36px;height:36px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#fff,#ffe0b8);
+    border:2px solid #f59e0b;box-shadow:0 4px 10px rgba(180,83,9,.3);
+    transform:translate(-50%,-50%);transition:left .18s ease,top .18s ease,transform .18s;
+    pointer-events:none;z-index:4;display:grid;place-items:center;
+  }
+  .player svg{width:28px;height:28px}
+  .player.teleport{transform:translate(-50%,-50%) scale(.2) rotate(180deg)}
+  .player.slide{transition:left .12s linear,top .12s linear}
+
+  .dpad{margin-top:18px;display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:6px;justify-content:center}
+  .dpad button{border:1px solid var(--line);background:#fff;border-radius:10px;font-size:17px;color:#475569}
+  .dpad button:hover{background:#eef4ff;border-color:#93b4ff}
+  .dpad .up{grid-column:2}.dpad .left{grid-column:1;grid-row:2}.dpad .down{grid-column:2;grid-row:2}.dpad .right{grid-column:3;grid-row:2}
+  .stage-foot{margin-top:16px;font-size:12px;color:var(--muted);text-align:center;line-height:1.8}
+
+  .panel{padding:20px}
+  .panel h3{margin:0 0 12px;font-size:15px}
+  .panel section{padding-bottom:16px;margin-bottom:16px;border-bottom:1px dashed var(--line)}
+  .panel section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+  .level-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .level-grid button{aspect-ratio:1;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:14px;color:#475569}
+  .level-grid button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+  .level-grid button.locked{background:#f1f5f9;color:#b6c0cf;cursor:not-allowed}
+  .egg-row{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);margin-top:10px}
+  .egg-dot{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#f1f5f9;font-size:11px}
+  .egg-dot.got{background:#fef3c7}
+  .tip{
+    background:#f8fafc;border:1px solid var(--line);border-left:3px solid #fbbf24;
+    border-radius:9px;padding:10px 12px;font-size:12.5px;color:#546174;line-height:1.7;
+  }
+  .rules{font-size:12.5px;color:#546174;line-height:2}
+  .rules kbd{background:#f1f5f9;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:11px;font-family:inherit;color:#334155}
+  .panel-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:#546174}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .sw{width:12px;height:12px;border-radius:4px;display:inline-block}
+
+  .toast{
+    position:fixed;left:50%;top:22px;transform:translate(-50%,-20px);opacity:0;pointer-events:none;
+    background:#1e293b;color:#fff;padding:11px 20px;border-radius:12px;font-size:14px;z-index:50;transition:.25s;
+    box-shadow:0 12px 30px rgba(0,0,0,.2)
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;place-items:center;z-index:60;padding:20px;backdrop-filter:blur(3px)}
+  .mask.show{display:grid}
+  .modal{background:#fff;border-radius:22px;padding:30px;max-width:430px;width:100%;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.25);animation:pop .3s}
+  @keyframes pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal .icon{font-size:52px;line-height:1}
+  .modal h2{margin:12px 0 8px;font-size:23px}
+  .modal p{color:var(--muted);font-size:14px;line-height:1.8;margin:0 0 20px}
+  .modal .row{display:flex;gap:10px;justify-content:center}
+  .modal .facts{display:flex;justify-content:center;gap:22px;margin-bottom:20px}
+  .facts div{font-size:12px;color:var(--muted)}
+  .facts b{display:block;font-size:20px;color:var(--ink);margin-top:3px}
+  @media(max-width:860px){
+    .layout{grid-template-columns:1fr}
+    :root{--cell:60px}
+    .stage{min-height:auto}
+  }
+  @media(max-width:480px){:root{--cell:52px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">✳</div>
+      <div>
+        <h1>错误迷宫</h1>
+        <div class="sub">道路不会自己出现 —— 拖动、旋转、翻转，亲手把迷宫拼对。</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnRules">玩法说明</button>
+      <button class="btn" id="btnSound">音效：开</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="stage">
+      <div class="stage-head">
+        <div><span class="lv-name" id="lvName">第 1 关 · 初来乍到</span><span class="lv-tag" id="lvTag"></span></div>
+        <div class="stage-stats"><span>步数 <b id="statMoves">0</b></span><span>用时 <b id="statTime">00:00</b></span></div>
+      </div>
+      <div class="board-shell"><div class="board" id="board"></div></div>
+      <div class="dpad">
+        <button class="up" data-dir="0">↑</button>
+        <button class="left" data-dir="3">←</button>
+        <button class="down" data-dir="2">↓</button>
+        <button class="right" data-dir="1">→</button>
+      </div>
+      <div class="stage-foot">点击地块旋转 · 右键翻转 · 拖到另一块上交换位置 · 方向键 / WASD 移动小人</div>
+    </div>
+
+    <aside class="panel">
+      <section>
+        <h3>关卡选择</h3>
+        <div class="level-grid" id="levelGrid"></div>
+        <div class="egg-row">隐藏彩蛋 <span class="egg-dot" id="eggDot">☆</span> <span id="eggText">尚未发现</span></div>
+      </section>
+      <section>
+        <h3>本关提示</h3>
+        <div class="tip" id="tipText"></div>
+      </section>
+      <section>
+        <h3>地块图例</h3>
+        <div class="legend">
+          <span><i class="sw" style="background:#dbeafe;border:1px solid #93b4ff"></i>普通</span>
+          <span><i class="sw" style="background:#c8ecff;border:1px solid #7dd3fc"></i>冰块：一路滑行</span>
+          <span><i class="sw" style="background:#ffe2a8;border:1px solid #fbbf24"></i>弹簧：成对传送</span>
+          <span><i class="sw" style="background:#c6f6df;border:1px solid #34d399"></i>起点</span>
+          <span><i class="sw" style="background:#ffd3d3;border:1px solid #f87171"></i>终点</span>
+        </div>
+      </section>
+      <section>
+        <h3>操作</h3>
+        <div class="panel-actions">
+          <button class="btn" id="btnHint">提示一下</button>
+          <button class="btn" id="btnReset">重玩本关</button>
+        </div>
+        <div class="rules" style="margin-top:12px">
+          <kbd>点击</kbd> 旋转 90°　<kbd>右键</kbd> 左右翻转<br>
+          <kbd>拖动</kbd> 交换两块地　<kbd>R</kbd> 重开<br>
+          <kbd>方向键</kbd> / <kbd>WASD</kbd> 移动
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="mask" id="mask">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+/* =============== 关卡数据 ===============
+   数字为“正确摆放时”的连通位：上1 右2 下4 左8
+   specials: start / exit / ice / spring(link)
+*/
+const LEVELS = [
+  {
+    name:"初来乍到", tag:"学会旋转",
+    masks:[[5,6,8],[6,9,3],[1,10,0]],
+    specials:{"2,0":{t:"start"},"0,2":{t:"exit"}},
+    rot:[[1,1,0],[3,2,1],[0,2,0]],
+    swaps:[], egg:{r:1,c:1,rot:0},
+    tip:"先把中间那块十字路口转回正确角度。星星藏在正中央地块的一角，转对了再点它一下。"
+  },
+  {
+    name:"错位的路", tag:"学会交换",
+    masks:[[5,10,3,4],[0,3,6,9],[0,6,9,5],[2,9,0,0]],
+    specials:{"3,0":{t:"start"},"0,3":{t:"exit"}},
+    rot:[[2,1,3,0],[0,2,1,3],[0,3,2,1],[0,1,0,0]],
+    swaps:[[2,2,1,1]], egg:{r:2,c:2,rot:0},
+    tip:"有一块关键地块被放错了位置：试着把两块地拖到一起交换。转对角度后，别忘了收集星星。"
+  },
+  {
+    name:"溜冰场", tag:"冰块滑行",
+    masks:[[0,3,6,8],[0,10,5,0],[6,10,9,0],[1,0,0,0]],
+    specials:{"3,0":{t:"start"},"0,3":{t:"exit"},"2,1":{t:"ice"},"1,1":{t:"ice"}},
+    rot:[[0,1,2,0],[0,1,3,0],[3,2,1,0],[0,0,0,0]],
+    swaps:[], egg:{r:2,c:2,rot:0},
+    tip:"踩上蓝色冰块会沿原方向一直滑，直到碰到普通地块。先规划好滑行路线，再拼接道路。"
+  },
+  {
+    name:"弹簧陷阱", tag:"弹簧传送",
+    masks:[[0,0,0,0,0],[0,3,12,0,3],[0,5,5,0,0],[4,0,3,12,0],[1,0,0,3,8]],
+    specials:{"4,4":{t:"start"},"4,0":{t:"exit"},"1,1":{t:"spring",link:[3,0]},"3,0":{t:"spring",link:[1,1]},"2,3":{t:"ice"}},
+    rot:[[0,2,1,0,0],[0,3,1,0,2],[0,2,3,0,0],[2,0,3,1,0],[0,0,0,2,0]],
+    swaps:[], egg:{r:2,c:2,rot:0},
+    tip:"两个弹簧是一对传送门：踩上去会被弹到另一端。落地后要从正确的方向继续走。"
+  },
+  {
+    name:"错误终局", tag:"综合考验",
+    masks:[[0,0,0,0,0],[0,3,12,0,0],[0,0,3,12,0],[4,0,0,5,0],[1,0,0,3,8]],
+    specials:{"4,4":{t:"start"},"4,0":{t:"exit"},"1,1":{t:"spring",link:[3,0]},"3,0":{t:"spring",link:[1,1]},"3,3":{t:"ice"},"0,2":{t:"ice"}},
+    rot:[[0,1,2,0,0],[0,1,3,0,0],[0,0,2,1,0],[3,0,0,2,0],[0,0,0,1,0]],
+    swaps:[[2,2,1,2]], egg:{r:2,c:2,rot:0},
+    tip:"滑行、传送、交换全都有。先确定弹簧的落点，再倒推前面每一块的角度。彩蛋就在那块被交换过的地块上。"
+  }
+];
+
+const BIT=[1,2,4,8], DX=[0,1,0,-1], DY=[-1,0,1,0];
+const $ = id=>document.getElementById(id);
+const board=$('board');
+let state=null, save=load(), soundOn=true, drag=null, suppressClick=false, timer=null;
+
+function load(){
+  try{const d=JSON.parse(localStorage.getItem('errorMaze_save')||'{}');return {unlocked:d.unlocked||0,eggs:d.eggs||[],best:d.best||{}};}
+  catch(e){return {unlocked:0,eggs:[],best:{}};}
+}
+function persist(){localStorage.setItem('errorMaze_save',JSON.stringify(save));}
+function rotMask(m,r){let o=0;for(let d=0;d<4;d++)if(m&BIT[d])o|=BIT[(d+r)%4];return o;}
+function flipMask(m){return (m&BIT[0])|(m&BIT[2])|((m&BIT[1])?BIT[3]:0)|((m&BIT[3])?BIT[1]:0);}
+function eff(t){return rotMask(t.flipped?flipMask(t.m):t.m,t.rot);}
+function key(r,c){return r+','+c;}
+function beep(freq=520,dur=.06){
+  if(!soundOn)return;
+  try{
+    const C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return;
+    const ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.value=freq;g.gain.value=.06;
+    o.connect(g);g.connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur);
+    setTimeout(()=>ctx.close(),300);
+  }catch(e){}
+}
+
+function buildLevel(idx){
+  const L=LEVELS[idx], n=L.masks.length;
+  const tiles=L.masks.map((row,r)=>row.map((m,c)=>({m,rot:0,flipped:false,type:'normal',link:null,fixed:false,egg:false})));
+  Object.entries(L.specials).forEach(([k,v])=>{
+    const [r,c]=k.split(',').map(Number), t=tiles[r][c];
+    t.type=v.t; if(v.link)t.link=v.link;
+    if(v.t==='start'||v.t==='exit')t.fixed=true;
+  });
+  tiles[L.egg.r][L.egg.c].egg=true;
+  L.rot.forEach((row,r)=>row.forEach((v,c)=>{if(!tiles[r][c].fixed)tiles[r][c].rot=v%4;}));
+  (L.swaps||[]).forEach(([r1,c1,r2,c2])=>{
+    const a=tiles[r1][c1],b=tiles[r2][c2];
+    if(a.fixed||b.fixed)return;
+    tiles[r1][c1]=b;tiles[r2][c2]=a;
+  });
+  let start=null;
+  tiles.forEach((row,r)=>row.forEach((t,c)=>{if(t.type==='start')start={r,c};}));
+  state={idx,n,tiles,player:start,moves:0,seconds:0,busy:false,done:false,startTime:Date.now(),els:[]};
+  $('lvName').textContent=`第 ${idx+1} 关 · ${L.name}`;
+  $('lvTag').textContent=L.tag;
+  $('tipText').textContent=L.tip;
+  $('statMoves').textContent='0';
+  $('statTime').textContent='00:00';
+  renderBoard();
+  renderLevelGrid();
+  renderEgg();
+  placePlayer(true);
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    if(state&&!state.done){
+      state.seconds=Math.floor((Date.now()-state.startTime)/1000);
+      const m=String(Math.floor(state.seconds/60)).padStart(2,'0'),s=String(state.seconds%60).padStart(2,'0');
+      $('statTime').textContent=m+':'+s;
+    }
+  },500);
+  $('mask').classList.remove('show');
+}
+
+function svgFor(t){
+  let roads='';
+  for(let d=0;d<4;d++){
+    if(!(t.m&BIT[d]))continue;
+    const p=[[50,-2],[102,50],[50,102],[-2,50]][d];
+    roads+=`<line class="road" x1="50" y1="50" x2="${p[0]}" y2="${p[1]}"/>`;
+  }
+  const egg=t.egg?`<g class="egg-mark"><path d="M20 13 l2.1 4.4 4.8 .6 -3.5 3.3 .9 4.8 -4.3-2.3 -4.3 2.3 .9-4.8 -3.5-3.3 4.8-.6z" fill="#f59e0b"/></g>`:'';
+  return `<svg viewBox="0 0 100 100">${roads}<circle class="hub" cx="50" cy="50" r="8"/>${egg}</svg>`;
+}
+
+function renderBoard(){
+  board.innerHTML='';board.style.gridTemplateColumns=`repeat(${state.n},var(--cell))`;
+  state.els=[];
+  for(let r=0;r<state.n;r++){
+    state.els[r]=[];
+    for(let c=0;c<state.n;c++){
+      const t=state.tiles[r][c], el=document.createElement('div');
+      el.className='tile'+(t.m===0?' empty':'')+(t.fixed?' fixed':'')+(t.type==='ice'?' ice':'')+(t.type==='spring'?' spring':'')+(t.type==='start'?' start':'')+(t.type==='exit'?' exit':'');
+      el.dataset.r=r;el.dataset.c=c;
+      el.innerHTML=`<div class="tile-inner">${svgFor(t)}</div>`+
+        (t.type==='start'?'<span class="badge">起</span>':'')+
+        (t.type==='exit'?'<span class="badge">终</span>':'')+
+        (t.type==='spring'?'<span class="spring-mark">🌀</span>':'')+
+        (t.type==='ice'?'<span class="ice-mark">❄</span>':'');
+      board.appendChild(el);state.els[r][c]=el;
+      updateTile(r,c);
+    }
+  }
+  let p=document.createElement('div');
+  p.className='player';p.id='player';
+  p.innerHTML=`<svg viewBox="0 0 32 32"><circle cx="11" cy="13" r="2.2" fill="#3f3f46"/><circle cx="21" cy="13" r="2.2" fill="#3f3f46"/><path d="M11 20 Q16 25 21 20" stroke="#92400e" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+  board.appendChild(p);
+}
+
+function updateTile(r,c){
+  const t=state.tiles[r][c],el=state.els[r][c],inner=el.querySelector('.tile-inner');
+  inner.style.transform=`rotate(${t.rot*90}deg) scaleX(${t.flipped?-1:1})`;
+  const ready=t.egg && !save.eggs[state.idx] && t.rot===LEVELS[state.idx].egg.rot && !t.flipped;
+  el.classList.toggle('egg-ready',!!ready);
+  el.classList.toggle('egg-got',!!(t.egg&&save.eggs[state.idx]));
+}
+
+function placePlayer(instant){
+  const el=state.els[state.player.r][state.player.c],p=$('player');
+  if(!p||!el)return;
+  if(instant)p.style.transition='none';
+  p.style.left=(el.offsetLeft+el.offsetWidth/2)+'px';
+  p.style.top=(el.offsetTop+el.offsetHeight/2)+'px';
+  if(instant)requestAnimationFrame(()=>{p.style.transition='';});
+}
+
+function canMove(r,c,d){
+  const t=state.tiles[r][c];
+  if(!(eff(t)&BIT[d]))return false;
+  const nr=r+DY[d],nc=c+DX[d];
+  if(nr<0||nc<0||nr>=state.n||nc>=state.n)return false;
+  const nt=state.tiles[nr][nc];
+  return nt.m!==0 && !!(eff(nt)&BIT[(d+2)%4]);
+}
+
+function attemptMove(d){
+  if(state.busy||state.done)return;
+  if(!canMove(state.player.r,state.player.c,d)){
+    beep(180,.05);
+    board.animate([{transform:'translateX(0)'},{transform:`translateX(${DX[d]*5}px)`},{transform:'translateX(0)'}],{duration:140});
+    return;
+  }
+  state.busy=true;beep(620,.05);
+  const chain=[];
+  let cur={...state.player},dir=d,steps=0;
+  while(steps++<40){
+    if(!canMove(cur.r,cur.c,dir))break;
+    const nr=cur.r+DY[dir],nc=cur.c+DX[dir],nt=state.tiles[nr][nc];
+    chain.push({r:nr,c:nc});cur={r:nr,c:nc};
+    if(nt.type==='ice'&&canMove(nr,nc,dir))continue;
+    if(nt.type==='spring'&&nt.link){
+      chain.push({r:nt.link[0],c:nt.link[1],teleport:true});
+      cur={r:nt.link[0],c:nt.link[1]};
+      beep(880,.12);
+    }
+    break;
+  }
+  state.moves++;$('statMoves').textContent=state.moves;
+  let i=0;
+  const tick=()=>{
+    if(i>=chain.length){state.busy=false;checkWin();return;}
+    const step=chain[i++];
+    const p=$('player');
+    p.classList.toggle('slide',!!state.tiles[state.player.r][state.player.c].ice&&!step.teleport);
+    p.classList.toggle('teleport',!!step.teleport);
+    state.player={r:step.r,c:step.c};placePlayer();
+    if(step.teleport)setTimeout(()=>{const q=$('player');if(q)q.classList.remove('teleport');},230);
+    if(!step.teleport)beep(700+i*40,.035);
+    setTimeout(tick,step.teleport?260:185);
+  };
+  setTimeout(tick,10);
+}
+
+function checkWin(){
+  const t=state.tiles[state.player.r][state.player.c];
+  if(t.type!=='exit')return;
+  state.done=true;clearInterval(timer);
+  save.unlocked=Math.max(save.unlocked,Math.min(state.idx+1,LEVELS.length-1));
+  const seconds=state.seconds||Math.floor((Date.now()-state.startTime)/1000);
+  const prev=save.best[state.idx];
+  if(!prev||state.moves<prev.moves)save.best[state.idx]={moves:state.moves,seconds};
+  persist();
+  beep(660,.09);setTimeout(()=>beep(880,.12),110);setTimeout(()=>beep(1050,.18),240);
+  const last=state.idx===LEVELS.length-1;
+  const egg=save.eggs[state.idx];
+  $('modal').innerHTML=`
+    <div class="icon">${last?'🏆':'🎉'}</div>
+    <h2>${last?'全部通关！':'迷宫被你拼对了'}</h2>
+    <p>${last?'五个错误迷宫全部修正，你就是拼图大师。':'道路已经连通，小人顺利抵达终点。'}${egg?'':'<br>不过这一关的彩蛋还藏着哦 ✦'}</p>
+    <div class="facts"><div>步数<b>${state.moves}</b></div><div>用时<b>${Math.floor(seconds/60)}分${seconds%60}秒</b></div><div>彩蛋<b>${egg?'已找到':'未找到'}</b></div></div>
+    <div class="row">
+      <button class="btn" id="mRetry">再玩一次</button>
+      ${last?'<button class="btn primary" id="mClose">完成</button>':'<button class="btn primary" id="mNext">下一关 →</button>'}
+    </div>`;
+  $('mask').classList.add('show');
+  if($('mNext'))$('mNext').onclick=()=>buildLevel(state.idx+1);
+  if($('mRetry'))$('mRetry').onclick=()=>buildLevel(state.idx);
+  if($('mClose'))$('mClose').onclick=()=>$('mask').classList.remove('show');
+}
+
+function toast(msg){
+  const el=$('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+function rotateTile(r,c){
+  if(state.busy||state.done)return;
+  const t=state.tiles[r][c];
+  if(t.fixed){toast('起点和终点是固定的，不能旋转');return;}
+  t.rot=(t.rot+1)%4;updateTile(r,c);beep(480,.035);
+  checkEgg(r,c);
+}
+function flipTile(r,c){
+  if(state.busy||state.done)return;
+  const t=state.tiles[r][c];
+  if(t.fixed){toast('起点和终点不能翻转');return;}
+  t.flipped=!t.flipped;updateTile(r,c);beep(400,.05);
+  checkEgg(r,c);
+}
+function checkEgg(r,c){
+  const t=state.tiles[r][c],e=LEVELS[state.idx].egg;
+  if(!t.egg||save.eggs[state.idx])return;
+  if(t.rot===e.rot&&!t.flipped){
+    save.eggs[state.idx]=true;persist();updateTile(r,c);renderEgg();
+    toast('⭐ 发现隐藏彩蛋！');beep(990,.12);setTimeout(()=>beep(1320,.16),120);
+  }
+}
+function swapTiles(a,b){
+  if(a.dataset.r===b.dataset.r&&a.dataset.c===b.dataset.c)return;
+  const r1=+a.dataset.r,c1=+a.dataset.c,r2=+b.dataset.r,c2=+b.dataset.c;
+  const t1=state.tiles[r1][c1],t2=state.tiles[r2][c2];
+  if(t1.fixed||t2.fixed){toast('起终点不能交换哦');return;}
+  if(t1.m===0&&t2.m===0)return;
+  state.tiles[r1][c1]=t2;state.tiles[r2][c2]=t1;
+  beep(360,.08);renderBoard();placePlayer(true);
+  const e=LEVELS[state.idx].egg;
+  if(save.eggs[state.idx])renderEgg();
+}
+
+function renderEgg(){
+  const got=!!save.eggs[state.idx];
+  $('eggDot').textContent=got?'★':'☆';
+  $('eggDot').classList.toggle('got',got);
+  $('eggText').textContent=got?'已找到（'+save.eggs.filter(Boolean).length+'/5）':'尚未发现';
+}
+function renderLevelGrid(){
+  const g=$('levelGrid');g.innerHTML='';
+  LEVELS.forEach((L,i)=>{
+    const b=document.createElement('button');
+    b.textContent=i+1;
+    if(i===state.idx)b.classList.add('active');
+    if(i>save.unlocked){b.classList.add('locked');b.title='通关前一关后解锁';}
+    b.onclick=()=>{if(i>save.unlocked){toast('先通过前面的关卡吧');return;}buildLevel(i);};
+    g.appendChild(b);
+  });
+}
+
+/* 事件 */
+board.addEventListener('click',e=>{
+  if(suppressClick)return;
+  const el=e.target.closest('.tile');if(!el)return;
+  rotateTile(+el.dataset.r,+el.dataset.c);
+});
+board.addEventListener('contextmenu',e=>{
+  const el=e.target.closest('.tile');if(!el)return;
+  e.preventDefault();flipTile(+el.dataset.r,+el.dataset.c);
+});
+board.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.tile');if(!el)return;
+  drag={el,x:e.clientX,y:e.clientY,moved:false};
+});
+window.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>9){
+    drag.moved=true;drag.el.classList.add('dragging');
+  }
+});
+window.addEventListener('pointerup',e=>{
+  if(!drag)return;
+  if(drag.moved){
+    const under=document.elementFromPoint(e.clientX,e.clientY);
+    const target=under&&under.closest('.tile');
+    if(target&&target!==drag.el)swapTiles(drag.el,target);
+    suppressClick=true;setTimeout(()=>suppressClick=false,80);
+  }
+  drag.el.classList.remove('dragging');drag=null;
+});
+document.querySelectorAll('.dpad button').forEach(b=>b.onclick=()=>attemptMove(+b.dataset.dir));
+document.addEventListener('keydown',e=>{
+  const map={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3,w:0,d:1,s:2,a:3,W:0,D:1,S:2,A:3};
+  if(e.key in map){e.preventDefault();attemptMove(map[e.key]);}
+  if(e.key==='r'||e.key==='R')buildLevel(state.idx);
+  if(e.key==='Escape')$('mask').classList.remove('show');
+});
+$('btnReset').onclick=()=>buildLevel(state.idx);
+$('btnHint').onclick=()=>{
+  if(state.done)return;
+  let found=null;
+  for(let r=0;r<state.n&&!found;r++)for(let c=0;c<state.n;c++){
+    const t=state.tiles[r][c];
+    if(!t.fixed&&t.m!==0&&t.rot!==0){found=state.els[r][c];break;}
+  }
+  if(!found)for(let r=0;r<state.n&&!found;r++)for(let c=0;c<state.n;c++){
+    const t=state.tiles[r][c];if(!t.fixed&&t.flipped){found=state.els[r][c];break;}
+  }
+  if(found){found.classList.remove('hintpulse');void found.offsetWidth;found.classList.add('hintpulse');toast('这块地还没摆正，先看看它');}
+  else toast('角度看起来都对了，试试交换位置');
+};
+$('btnSound').onclick=e=>{soundOn=!soundOn;e.target.textContent='音效：'+(soundOn?'开':'关');if(soundOn)beep(660,.06);};
+$('btnRules').onclick=()=>{
+  $('modal').innerHTML=`<div class="icon">🧩</div><h2>怎么玩</h2>
+  <p style="text-align:left">
+  ① 这片迷宫是「错的」：道路方向乱了，位置也可能放反。<br>
+  ② <b>点击地块</b>旋转 90°，<b>右键</b>左右翻转，<b>拖动</b>到另一块上交换位置。<br>
+  ③ 起点与终点固定不动。把路拼通后，用<b>方向键 / WASD</b> 让小人走到红色终点。<br>
+  ④ 冰块会让你沿原方向滑到底；黄色弹簧成对出现，踩上去会传送到另一端。<br>
+  ⑤ 每关都藏着一颗星：把藏星的地块转到正确角度，再点它一下就能收集。
+  </p><div class="row"><button class="btn primary" id="mClose">开始拼图</button></div>`;
+  $('mask').classList.add('show');
+  $('mClose').onclick=()=>$('mask').classList.remove('show');
+};
+
+buildLevel(0);
+</script>
+</body>
+</html>
