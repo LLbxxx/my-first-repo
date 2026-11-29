@@ -32,8 +32,16 @@
 
 终端版会在同目录生成 `error_maze_save.txt` 保存进度，该文件已被 `.gitignore` 排除。
 
-## 自行编译
+## 编译与运行
+
+环境：C99（gcc / MinGW / clang 均可）。
 
 ```bash
+# 编译
 gcc -std=c99 -O2 -fexec-charset=UTF-8 error_maze.c -o error_maze
+
+# 运行（Windows 下为 error_maze.exe）
+./error_maze
 ```
+
+也可以直接运行 `bin/error_maze.exe`（Windows 已编译好的版本，无需编译）。
